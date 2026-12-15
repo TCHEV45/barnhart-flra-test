@@ -13111,8 +13111,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 /******/ ])["default"];
 });</script>
 <script>
-const TESTAPP=true;const BUILD='3.98';
+const TESTAPP=true;const BUILD='3.99';
 const NOTES=[
+['3.99',['Sort the lists: a “Sort by” box above each list – Recently opened, Date, Client or Unit number. The choice is remembered on this device'],1],
 ['3.98',['Work order: the PDF and picture copy file name now has the work order number in it – date, unit number, then CWO and the number'],1],
 ['3.97',['Work order: rate, total and subtotal are no longer asked for – operators leave them for the office, and they stay blank on the copy','Work order: Operator Only now takes hours as ST, OT and DT. Each one that has hours gets its own line on the copy with ST, OT or DT written beside the quantity'],1],
 ['3.96',['New form: Crane Work Order (OP005) in the menu – job details, the description lines with quantity, rate and total, customer and operator sign-off, and a PDF or picture copy that is a clean remake of the paper work order','Work order: a line ticks itself when you type on it, Operator Only writes in the crane operator, and a new work order starts with the operator, unit, size and branch of your last one','Work order: “Fill from a saved form” copies the date, customer, site, job #, unit # and crane size from an FLRA on this device','Work order books: in the menu, put in the first and last number of each paper book – a new or duplicated work order takes the next number by itself and moves on to the next book when one runs out'],1],
@@ -14518,7 +14519,7 @@ function clrPage(){const v=cur.v,T=SH(),m=$('#main'),del=(o,re)=>Object.keys(o).
   if(tab==='done')del(v,/^jc\d/);
   if(tab==='sign')v.crew=[{},{},{}];
   if(isSyn(cur)&&tab===XF[cur.t].sign&&XF[cur.t].R.some(r=>r.crew))v.crew=[{},{},{},{}]}
-function open(f){cur=f;si=0;view='form';tab=isSyn(f)?XF[f.t].tabs[0][0]:isCalc(f)?'crane':'job';ci=1;render();scrollTo(0,0)}
+function open(f){cur=f;if(f&&list.includes(f)){f.op=Date.now();clearTimeout(st);st=setTimeout(saveList,250)}si=0;view='form';tab=isSyn(f)?XF[f.t].tabs[0][0]:isCalc(f)?'crane':'job';ci=1;render();scrollTo(0,0)}
 /* ---------- undo, trash, list search, back-up reminder ---------- */
 function toastUndo(t,fn){const e=$('#toast');e.innerHTML=esc(t)+' &nbsp; <u style="font-weight:700">Undo</u>';e.style.cursor='pointer';e.classList.remove('hide');e.onclick=()=>{e.onclick=null;e.classList.add('hide');fn()};clearTimeout(toastT);toastT=setTimeout(()=>{e.classList.add('hide');e.onclick=null},8000)}
 /* deleted forms are kept on the device for 7 days (newest first, at most 25; if storage is tight the oldest are dropped) */
@@ -14539,7 +14540,14 @@ function trashOpen(){const a=trashLoad();
 let homeQ='',homeAll=false;const HOMEN=8;
 const homeCard=f=>{const sn=isSyn(f),p=sn?XF[f.t].pct(f.v):maxPct(f.v);return `<div class="card item"><div class="meta"><b>${esc(sn?synLab(f):(f.v.job||f.v.c1_make||(isCalc(f)?'Untitled lift calc':'Untitled FLRA')))}</b><small>${esc(f.v.date||'')}${f.v.loc?' · '+esc(f.v.loc):''}${isFinite(p)?' · '+fmt(p,1)+'%':''}</small></div><button data-open="${f.id}">Open</button><button data-dup="${f.id}">Duplicate</button><button data-pdf="${f.id}">PDF</button><button data-qr="${f.id}">QR</button><button class="del" data-del="${f.id}" aria-label="Delete">✕</button></div>`};
 const homeText=f=>[recName(f),f.v.date,f.v.loc,f.v.liftLocation,f.v.unit,f.v.mUnit,f.v.craneMake,f.v.c1_make,f.v.jobNo,f.v.client,f.v.permitNo,f.v.fPermit,f.v.liftDesc,f.v.mFrom,f.v.mTo].filter(Boolean).join(' ').toLowerCase();
-function homeCards(){const all=list.filter(x=>recKind(x)===homeTab).sort((a,b)=>b.updated-a.updated);if(all.length<=5)homeQ='';const q=homeQ.trim().toLowerCase().split(/\s+/).filter(Boolean),hit=q.length?all.filter(f=>{const t=homeText(f);return q.every(w=>t.includes(w))}):all,show=q.length||homeAll?hit:hit.slice(0,HOMEN);
+/* ---------- sort the lists: recently opened, date, client or unit number (the choice is kept on this device) ---------- */
+const SORTK='flra.sort.v1',SORTS=[['recent','Recently opened'],['date','Date'],['client','Client'],['unit','Unit number']];
+let homeSort=(()=>{try{const s=localStorage.getItem(SORTK);return SORTS.some(a=>a[0]===s)?s:'recent'}catch(e){return 'recent'}})();
+const SORTV={date:f=>String(f.v.date||f.v.fDate||'').trim(),client:f=>String(f.v.client||f.v.mvClient||f.v.woCust||'').trim().toLowerCase(),unit:f=>String(f.v.c1_unit||f.v.unit||f.v.mUnit||f.v.mvUnit||f.v.woUnit||'').trim().toLowerCase()};
+function homeSorted(a){const rec=f=>Math.max(f.op||0,f.updated||0);a.sort((x,y)=>rec(y)-rec(x));const k=SORTV[homeSort];if(!k)return a;
+  return a.sort((x,y)=>{const p=k(x),q=k(y);if(!p||!q)return p?-1:q?1:0;return homeSort==='date'?(p<q?1:p>q?-1:0):p.localeCompare(q,undefined,{numeric:true})})}
+function homeSortBox(){return list.filter(x=>recKind(x)===homeTab).length>1?`<label class="f" style="display:flex;align-items:center;gap:8px;margin:4px 0 10px"><span style="margin:0;white-space:nowrap">Sort by</span><select id="hsort" aria-label="Sort the list">${SORTS.map(a=>`<option value="${a[0]}"${a[0]===homeSort?' selected':''}>${a[1]}</option>`).join('')}</select></label>`:''}
+function homeCards(){const all=homeSorted(list.filter(x=>recKind(x)===homeTab));if(all.length<=5)homeQ='';const q=homeQ.trim().toLowerCase().split(/\s+/).filter(Boolean),hit=q.length?all.filter(f=>{const t=homeText(f);return q.every(w=>t.includes(w))}):all,show=q.length||homeAll?hit:hit.slice(0,HOMEN);
   return show.map(homeCard).join('')+(!q.length&&!homeAll&&hit.length>HOMEN?`<button type="button" class="btn sec wide" id="hMore">Show ${hit.length-HOMEN} older</button>`:'')+(q.length&&!hit.length?'<p class="note">Nothing matches that search.</p>':'')}
 function homeSearch(){return list.filter(x=>recKind(x)===homeTab).length>5?`<input type="search" id="hq" value="${esc(homeQ)}" placeholder="Search – date, unit, location, task…" aria-label="Search the list" autocomplete="off" style="margin:4px 0 10px">`:''}
 function trashBtn(){const n=trashLoad().length;return n?`<button type="button" class="btn sec wide" id="trashBtn">🗑 Deleted forms (${n}) – kept ${TDAYS} days</button>`:''}
@@ -14552,7 +14560,7 @@ function homeBind(root){
     const lk=[];list=list.filter(x=>x.id!==id);list.forEach(x=>['flraId','lnkMov','lnkFlra'].forEach(k=>{if(x.v[k]===id){lk.push([x.id,k]);delete x.v[k]}}));trashAdd(f,lk);saveList();render();
     toastUndo('Deleted',()=>{if(trashRestore(id)){if(view==='home')render();toast('Restored')}})});
   const mo=root.querySelector('#hMore');if(mo)mo.onclick=()=>{homeAll=true;const h=$('#hlist');h.innerHTML=homeCards();homeBind(h)}}
-function homeBind2(){const q=$('#hq');if(q)q.oninput=()=>{homeQ=q.value;const h=$('#hlist');h.innerHTML=homeCards();homeBind(h)};
+function homeBind2(){const so=$('#hsort');if(so)so.onchange=()=>{homeSort=so.value;try{localStorage.setItem(SORTK,homeSort)}catch(e){}const h=$('#hlist');h.innerHTML=homeCards();homeBind(h)};const q=$('#hq');if(q)q.oninput=()=>{homeQ=q.value;const h=$('#hlist');h.innerHTML=homeCards();homeBind(h)};
   const t=$('#trashBtn');if(t)t.onclick=trashOpen;
   const n=$('#bkNow');if(n)n.onclick=()=>bkSave();const l=$('#bkLater');if(l)l.onclick=()=>{bkMark({z:Date.now()+7*864e5});const c=$('#bkNag');if(c)c.remove()}}
 /* shared tablets: “Finished – sync and clear this device” also clears deleted forms, saved names and saved sites */
@@ -14705,7 +14713,7 @@ function render(keep){
     <button class="btn wide" id="newBtn">${hx?hx.newLab:hc?'＋ New lift calc':'＋ New FLRA'}</button>
     <button class="btn sec wide" id="scanBtn">▦ Scan a QR code</button>
     ${hx?`<p class="note">${hx.intro}</p>`:''}${shown.length?'':`<p class="note">${hx?hx.empty:hc?'No lift calcs saved yet. A lift calc is just the Crane details and Lift calculation, without the rest of the FLRA. ':'No FLRAs saved yet. Tap New FLRA to start.'}</p>`}
-    ${bkNag()}${homeSearch()}<div id="hlist">${homeCards()}</div>${trashBtn()}
+    ${bkNag()}${homeSortBox()}${homeSearch()}<div id="hlist">${homeCards()}</div>${trashBtn()}
     <p class="note">FLRAs and lift calcs are stored on this device only. Use PDF to save or share a completed FLRA, or QR to let another phone or tablet scan it and save its own PDF or picture copy. Duplicate starts a new FLRA from an old one with today's date; signatures, initials, break reviews and job completion are cleared, so re-check every answer for the new job. On iPhone / iPad: Share → Add to Home Screen to install.</p>
     <p class="note">Fillable version of the Crane Lift Field Level Risk Assessment, HSE001D (01/25) Rev.16. The lift calculation is an aid – always confirm against the crane's load chart and LMI.</p>
     <p class="note" style="font-weight:600">App © 2026. All rights reserved. No copying, redistributing or reselling the app or its code without written permission. Barnhart, Suncor and Syncrude names, logos and form layouts belong to their owners.</p>
