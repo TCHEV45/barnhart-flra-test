@@ -13111,9 +13111,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 /******/ ])["default"];
 });</script>
 <script>
-const TESTAPP=true;const BUILD='3.99';
+const TESTAPP=true;const BUILD='4.00';
 const NOTES=[
-['3.99',['Sort the lists: a “Sort by” box above each list – Recently opened, Date, Client or Unit number. The choice is remembered on this device'],1],
+['4.00',['Dispatch prefill: a dispatch link makes a new FLRA from your newest one on that unit number, with the date, location, job number, unit and weather swapped in. Signatures, crew names, muster point, permit and the weather Yes/No are left blank to fill in'],1], ['3.99',['Sort the lists: a “Sort by” box above each list – Recently opened, Date, Client or Unit number. The choice is remembered on this device'],1],
 ['3.98',['Work order: the PDF and picture copy file name now has the work order number in it – date, unit number, then CWO and the number'],1],
 ['3.97',['Work order: rate, total and subtotal are no longer asked for – operators leave them for the office, and they stay blank on the copy','Work order: Operator Only now takes hours as ST, OT and DT. Each one that has hours gets its own line on the copy with ST, OT or DT written beside the quantity'],1],
 ['3.96',['New form: Crane Work Order (OP005) in the menu – job details, the description lines with quantity, rate and total, customer and operator sign-off, and a PDF or picture copy that is a clean remake of the paper work order','Work order: a line ticks itself when you type on it, Operator Only writes in the crane operator, and a new work order starts with the operator, unit, size and branch of your last one','Work order: “Fill from a saved form” copies the date, customer, site, job #, unit # and crane size from an FLRA on this device','Work order books: in the menu, put in the first and last number of each paper book – a new or duplicated work order takes the next number by itself and moves on to the next book when one runs out'],1],
@@ -15962,7 +15962,27 @@ function scanText(t){if(scanBusy)return false;{const ys=/[#&]sync=([\w\-]{43})(?
   scanBusy=true;let r;try{r=decodeShare(m[1])}catch(e){scanBusy=false;$('#scanp').textContent='Could not read that code. Hold steady and try again.';return false}
   stopScan();if(r.all){importAll(r.all);return true}
   shared=r;view='shared';render();scrollTo(0,0);return true}
-function checkShare(){const m=/[#&]f=([\w\-]+)/.exec(location.hash);
+/* ---------- dispatch prefill link: #pre=<packed {u,set}> – copies the newest Barnhart FLRA on that unit, swaps in the dispatch details ---------- */
+const preNum=x=>String(x||'').replace(/\D/g,'').replace(/^0+/,'');
+function checkPre(){const m=/[#&]pre=([\w\-]+)/.exec(location.hash);if(!m)return false;
+  try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+  let o;try{o=qunpack(m[1])}catch(e){alert('Could not read that dispatch link.');return true}
+  if(!o||!o.set){alert('Could not read that dispatch link.');return true}
+  const u=preNum(o.u),same=f=>isFlra(f)&&!f.t&&u&&preNum(f.v.c1_unit)===u;
+  const base=list.filter(same).sort((a,b)=>String(b.v.date||'').localeCompare(String(a.v.date||''))||(b.updated||0)-(a.updated||0))[0];
+  let v;if(base){v=JSON.parse(JSON.stringify(base.v));
+    Object.keys(v).forEach(k=>{if(/^(jc\d|rev\d|rev(Sup|Hse|Mgr)|q\d+S(ig|p)$|s[A-Z]\d+(Sig|Sp|Sb|DT|_time)$|sB\d+$)/.test(k))delete v[k]});
+    delete v.flraId;delete v.lnkMov;delete v.lnkFlra}
+  else v={units:'lbs',rev:16};
+  /* crew names left blank: PIC, Lift Director, signal person and the personnel list */
+  v.crew=[];['q2_name','q2_c','q3_name','q3_c','q11_name','q11_c','nmOff'].forEach(k=>delete v[k]);
+  /* site-specific answers that change with the pad are cleared for re-checking */
+  ['muster','permitNo','permitCom','weather'].forEach(k=>delete v[k]);
+  Object.keys(o.set).forEach(k=>{if(o.set[k]!=null&&o.set[k]!=='')v[k]=String(o.set[k])});
+  if(o.u)v.c1_unit=String(o.u);if(!v.date)v.date=today();
+  const f={id:'L'+Date.now(),updated:Date.now(),v};list.push(f);saveList();open(f);
+  toast(base?'New FLRA from your '+(base.v.date||'last')+' one on unit '+o.u+' – check it over':'No FLRA on unit '+o.u+' yet – started a new one',4000);return true}
+function checkShare(){if(checkPre())return;const m=/[#&]f=([\w\-]+)/.exec(location.hash);
   if(!m&&/[#&]p=\w+\.\d+\.\d+\./.test(location.hash)){try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}alert('That QR code is one of a set, used when an FLRA has signatures. To get it with signatures, open this app on this device and tap “Scan a QR code”. For a PDF from a phone camera, ask for the single code without signatures.');return}
   if(!m)return;
   try{const r0=decodeShare(m[1]);if(r0.all){importAll(r0.all);return}shared=r0;view='shared';render();scrollTo(0,0)}
