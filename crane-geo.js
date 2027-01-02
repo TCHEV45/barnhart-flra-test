@@ -13,7 +13,7 @@ export const state0=()=>({v:1,stance:'full',winch:true,mats:Object.fromEntries(P
 const num=(v,lo,hi,d)=>typeof v==='number'&&isFinite(v)?Math.min(hi,Math.max(lo,v)):d;
 /* anything odd in the saved copy falls back to the default */
 export function clean(s,c){const d=state0();if(!s||s.v!==1)return d;if(c.stances.some(x=>x[0]===s.stance))d.stance=s.stance;d.winch=s.winch!==false;
- for(const p of PADS)for(const k of['wood','steel']){const m=s.mats?.[p]?.[k],q=d.mats[p][k];if(m)Object.assign(q,{on:!!m.on,round:!!m.round,l:num(m.l,6,480,48),w:num(m.w,6,480,48),f:num(m.f,-240,240,0),o:num(m.o,-240,240,0),a:num(m.a,-180,180,0)})}return d}
+ for(const p of PADS)for(const k of['wood','steel']){const m=s.mats?.[p]?.[k],q=d.mats[p][k];if(m)Object.assign(q,{on:!!m.on,round:typeof m.round==='boolean'?m.round:q.round,l:num(m.l,6,480,48),w:num(m.w,6,480,48),f:num(m.f,-240,240,0),o:num(m.o,-240,240,0),a:num(m.a,-180,180,0)})}return d}
 /* mat centre: f = toward the front, o = outward from the crane, so "all four" mirrors side to side */
 export const matAt=(c,s,p,m)=>{const a=padAt(c,s,p);return[a[0]+m.f,a[1]+side(p)*m.o]};
 /* crane (x,y) to world metres for a pin, heading and height. Yaw 0 faces +X and the right side is +Z. */
