@@ -13112,8 +13112,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 /******/ ])["default"];
 });</script>
 <script>
-const TESTAPP=true;const BUILD='4.07';
-const NOTES=[
+const TESTAPP=true;const BUILD='4.08';
+const NOTES=[['4.08',['Crane tab: with the LTM 1095-5.1 picked, “See it on the ground” opens the camera and shows the pads, mats and tail swing at full size. Picture only, nothing goes on the form'],1],
+
 ['4.07',['Lift calcs: a reminder under the capacity percentage to cross-reference all numbers with the selected crane\'s manuals and load charts'],1],
 ['4.05',['New home screen: a button for each form (Barnhart FLRA, Crane Work Order, Suncor SWP, Crane Movement) with how many are saved and its own New button, and your most recent forms of any kind underneath. Tap a form button for its full list','Lift calcs only is gone'],1], ['4.02',['Claude copies now also keep your saved hazards, saved crane configurations, crew names, work order books and sites in the repo (data folder), not just the forms'],1], ['4.01',['Claude copies: put a GitHub key in Menu › Claude copies and every form is also kept as a plain copy in your private GitHub repo (flra-data). Claude can read those copies and change any box, and the app pulls the change in when you open it or pull down to refresh. Every change is kept in the repo’s history, so a bad edit can be put back','Pull down to refresh now also finds updates on your personal app'],1], ['4.00',['Dispatch prefill: a dispatch link makes a new FLRA from your newest one on that unit number, with the date, location, job number, unit and weather swapped in. Signatures, crew names, muster point, permit and the weather Yes/No are left blank to fill in'],1], ['3.99',['Sort the lists: a “Sort by” box above each list – Recently opened, Date, Client or Unit number. The choice is remembered on this device'],1],
 ['3.98',['Work order: the PDF and picture copy file name now has the work order number in it – date, unit number, then CWO and the number'],1],
@@ -14259,17 +14260,23 @@ const CRALL=CRLIB.length;
 if(!TESTAPP){const k=CRLIB.filter(x=>LIBIDS.includes(x.id)&&crDone(x));k.forEach(x=>{if(!/^Liebherr/.test(x.name)){x.jibStow=[];x.jibErect=[]}});CRLIB.length=0;CRLIB.push(...k)}
 const lnTag=L=>!L?'':L.lineStd==='A'?' (ASME, Canada)':L.lineStd==='E'?' (EN 13000)':L.lineStd==='X'?' (pull x parts)':''; /*LIBEND*/
 const libOpts=L=>{const g={};CRLIB.forEach(x=>{(g[x.cat||'Other']=g[x.cat||'Other']||[]).push(x)});return Object.keys(g).map(c=>`<optgroup label="${esc(c)}">${g[c].map(x=>`<option value="${x.id}"${L&&L.id===x.id?' selected':''}>${esc(x.name)}</option>`).join('')}</optgroup>`).join('')};
+const ARIDS=['ltm1095-5.1'];
 const libOf=(v,c)=>CRLIB.find(x=>x.id===v['c'+c+'_lib'])||null;
 const pickSel=(opts,ph)=>`<select class="pick" data-cpick aria-label="${esc(ph)}"><option value="">▾ ${esc(ph)}</option>${opts.map(o=>`<option value="${esc(JSON.stringify(o[1]))}">${esc(o[0])}</option>`).join('')}</select>`;
 const shv=b=>b[3]>0?b[3]+' sheave'+(b[3]>1?'s':''):b[3]<0?'block':'single line';
 const bT=b=>typeof b[0]==='string'?b[0]:b[0]+' t';
 const libW=(lbs,u)=>String(u==='kg'?Math.round(lbs*0.45359237):lbs);
+/* leave for the AR page, and come back to the same form and tab */
+const ARBK='flra.arback';
+function arGo(id){clearTimeout(st);if(!saveList()){toast('Not saved – storage is full, so this page stays open',3000);return}try{sessionStorage.setItem(ARBK,JSON.stringify({id:cur.id,tab,si}))}catch(e){}location.href='ar.html#c='+encodeURIComponent(id)}
+function arBack(){let b=null;try{b=JSON.parse(sessionStorage.getItem(ARBK));sessionStorage.removeItem(ARBK)}catch(e){}if(!b||view!=='home'||(GATEON&&!gOpen()))return;const f=list.find(x=>x.id===b.id);if(!f)return;open(f);tab=b.tab;si=b.si;render()}
 function craneCard(c){
   const p='c'+c+'_',L=libOf(SH(),c),set=(k,v)=>{const o={};o[p+k]=v;return o};
   return `<div class="card"><h2>Crane #${c}</h2>
   <div class="seg"><button type="button" data-cuse="${c}" style="color:var(--acc)">★ Use a saved configuration${crLoad().length?' ('+crLoad().length+')':''}</button><button type="button" data-csave="${c}" style="color:var(--acc)">☆ Save this setup</button></div>
   ${CRLIB.length?'':'<!--'}<div class="lab">Crane library</div><select data-lib="${c}" aria-label="Crane library"><option value="">— not from library (type everything in) —</option>${libOpts(L)}</select>${CRLIB.length?'':'-->'}
   ${L?'<p class="note" style="margin:4px 0 0">'+'Pick-lists below and on the Lift calc tab come from this crane\'s chart book or the manufacturer\'s data sheet online. Check them against the unit. You can still type your own numbers. Gross capacity is always read off the chart by you.</p>':''}
+  ${TESTAPP&&L&&ARIDS.includes(L.id)?`<div class="seg"><button type="button" data-car="${L.id}" style="color:var(--acc)">See it on the ground</button></div>`:''}
   ${tx(p+'make','Crane Make and Model')}
   ${tx(p+'unit','Unit Number')}
   <div class="lab">CWT used</div>${L&&L.cwt.length?pickSel(L.cwt.map(w=>[fmt(w[1])+' lbs'+(w[1]===0?' (no counterweight)':w[0]!=null?' ('+w[0]+' t)':''),Object.assign(set('cwt',String(w[1])),set('cwtU','lbs'))]),'Pick counterweight'):''}
@@ -14776,6 +14783,7 @@ function render(keep){
   m.querySelectorAll('[data-nar]').forEach(b=>b.onclick=()=>narDo(b.dataset.nar));
   m.querySelectorAll('[data-add]').forEach(bindAdd);
   m.querySelectorAll('[data-csave]').forEach(b=>b.onclick=()=>crSave(+b.dataset.csave));
+  m.querySelectorAll('[data-car]').forEach(e=>e.onclick=()=>arGo(e.dataset.car));
   m.querySelectorAll('[data-cuse]').forEach(b=>b.onclick=()=>crOpen(+b.dataset.cuse));
   m.querySelectorAll('[data-savh]').forEach(b=>b.onclick=()=>{const [i,j]=b.dataset.savh.split(',').map(Number),h=cur.v.haz[i],it=h.items[j]||{};const r=libAdd({task:h.task||'',hazard:it.hazard||'',pre:it.pre||'',ctrl:it.ctrl||'',post:it.post||''});toast(r==='empty'?'Fill in the hazard first':r==='dup'?'Already in your list':'Saved to your list');if(r==='ok')render(true)});
   m.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>openLib(+b.dataset.pick));
@@ -16497,6 +16505,7 @@ checkShare();
 ghSync();
 syBoot();
 gBoot();
+arBack();
 updNote();
 a2hBoot();
 if('serviceWorker' in navigator){addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
